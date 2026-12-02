@@ -60,6 +60,14 @@ python3 tools/plot.py <logname>.csv  # plots altitude vs time, can save as PNG
 ```
 Close `screen` before using the logger. Only one program can use the serial port at a time.
 
+**Replay a recorded log on the laptop**
+```
+cc -O2 -o tools/replay tools/replay.c Altimeter/flight.c -lm
+./tools/replay tools/<logname>.csv         # prints each state change and the touchdown time
+python3 tools/plot.py tools/<logname>_replay.csv
+```
+The replay runs the same `flight.c` the Pico runs, so the state machine can be tested and tuned on old flights without flying again.
+
 ## Roadmap
 
 - [x] I2C driver for the BMP388, written from the datasheet (chip ID, register read/write)
@@ -68,8 +76,10 @@ Close `screen` before using the logger. Only one program can use the serial port
 - [x] Smoothing (exponential moving average) and a startup junk-reading guard
 - [x] Python serial logger and plotter
 - [x] Elevator test: tracked 6 floors (~18 m), returned to within ~10 cm
-- [ ] Flight state machine: PAD → ASCENT → APOGEE → DESCENT → LANDED, with touchdown timestamp
-- [ ] Continuously update the ground reference on the pad, to cancel barometric drift
+- [x] Flight state machine: PAD → ASCENT → APOGEE → DESCENT → LANDED, with touchdown timestamp (passes on the recorded elevator log)
+- [x] Ground reference keeps updating on the pad, to cancel barometric drift
+- [x] Replay tool: runs recorded logs through the flight code on a laptop
+- [ ] Live elevator test of the state machine on the Pico
 - [ ] Log to onboard flash, so it records with no laptop attached
 - [ ] Battery power for untethered flights
 - [ ] Add an accelerometer and combine it with the barometer (sensor fusion)

@@ -35,7 +35,7 @@ pico_sdk_init()
 
 # Add executable. Default name is the project name, version 0.1
 
-add_executable(Altimeter Altimeter.c )
+add_executable(Altimeter Altimeter.c flight.c)
 
 pico_set_program_name(Altimeter "Altimeter")
 pico_set_program_version(Altimeter "0.1")

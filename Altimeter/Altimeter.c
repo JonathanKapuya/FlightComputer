@@ -11,6 +11,7 @@
 #define REG_CALIB 0x31
 #define REG_STATUS 0x03
 #include <math.h>
+#include "flight.h"
 //~/.pico-sdk/picotool/*/picotool/picotool load -x -f build/Altimeter.uf2
 
 typedef struct calib_t {
@@ -149,13 +150,6 @@ double compensate_press(uint32_t raw_p, double t, calib_t *c) {
 
 }
 
-double pressure_to_altitude(double pa, double p0) {
-
-    double altitude = 44330 * (1 - pow((pa/p0), 1/5.255));
-    return altitude;
-
-}
-
 void wait_for_data(void) {
 
     uint8_t reg = REG_STATUS;
@@ -200,19 +194,35 @@ int main()
     }
     double p0 = sum/10;
     double smooth = 0;
+    bool have_smooth = false;
+
+    flight_t flight;
+    flight_init(&flight, FLIGHT_CONFIG_ELEVATOR); //start on PAD with the elevator numbers
+
     while (true) {
-        
+
+        sleep_ms(100);
         uint32_t rt = read_raw_temp();
         uint32_t rp = read_raw_pressure();
         double t = compensate_temp(rt, &cal);
         double pa = compensate_press(rp, t, &cal);
         double altitude_m = pressure_to_altitude(pa, p0);
         if (altitude_m > 10000 || altitude_m < -10000) continue;
+
+        if (!have_smooth) { //start the smoothing at the first real reading, not 0
+            smooth = altitude_m;
+            have_smooth = true;
+        }
         smooth = smooth + 0.1 * (altitude_m - smooth);
         uint32_t now = to_ms_since_boot(get_absolute_time());
-        printf("%lu,%.3f,%.1f,%.2f\n", now, smooth, pa, t);
-    
-        sleep_ms(100);
+
+        if (flight_update(&flight, now, smooth) && flight.state != DESCENT) { //true when the state just changed
+            //no commas so the logger doesnt put these in the main csv. first number = when it really happened
+            printf("EVENT %s at %lu ms (noticed at %lu ms)\n", flight_state_name(flight.state),
+                   flight_event_ms(&flight), now);
+        }
+        printf("%lu,%.3f,%.3f,%.1f,%.2f,%s\n", now, altitude_m, smooth, pa, t,
+               flight_state_name(flight.state));
     }
 
 }
